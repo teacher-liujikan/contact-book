@@ -48,27 +48,26 @@
     margin-bottom:28px;
   }
   .exam-corner{
-    position:absolute;
-    left:24px; top:50%;
-    transform:translateY(-50%);
-    z-index:2;
+    margin-top:auto;
+    padding-top:6px;
     display:flex;
-    flex-direction:column;
     align-items:center;
-    gap:6px;
+    gap:10px;
+    flex-wrap:wrap;
   }
   .exam-badge{
     background:var(--white);
-    border:4px solid var(--ink);
-    border-radius:20px;
-    padding:10px 20px;
-    text-align:center;
+    border:3px solid var(--ink);
+    border-radius:18px;
+    padding:8px 20px;
     box-shadow:4px 4px 0 var(--red);
-    transform:rotate(-3deg);
+    display:flex;
+    align-items:center;
+    gap:14px;
   }
-  .exam-badge .exam-name{font-size:20px;font-weight:700;color:var(--ink-soft);white-space:nowrap;}
-  .exam-badge .exam-days{font-size:22px;font-weight:700;color:var(--ink);white-space:nowrap;line-height:1.2;}
-  .exam-badge .exam-days b{font-size:52px;color:var(--red-deep);margin:0 6px;line-height:1;}
+  .exam-badge .exam-name{font-size:26px;font-weight:700;color:var(--ink-soft);white-space:nowrap;}
+  .exam-badge .exam-days{font-size:26px;font-weight:700;color:var(--ink);white-space:nowrap;line-height:1.2;}
+  .exam-badge .exam-days b{font-size:46px;color:var(--red-deep);margin:0 6px;line-height:1;}
   .exam-badge.today .exam-days{font-size:30px;color:var(--red-deep);}
   .exam-set-btn{
     font-family:'Noto Sans TC', sans-serif;
@@ -551,9 +550,6 @@
   .footer-note{text-align:center;font-size:16px;color:var(--ink-soft);margin-top:28px;}
 
   /* ============ 手機版（窄螢幕）============ */
-  @media (max-width: 1000px){
-    .exam-corner{position:relative;left:auto;top:auto;transform:none;margin-bottom:12px;}
-  }
   @media (max-width: 720px){
     body{padding:14px 8px 60px;}
 
@@ -561,8 +557,7 @@
     .header h1{font-size:24px;}
     .header h1 input{font-size:24px;width:60vw;max-width:220px;}
     .header .sub{font-size:12px;}
-    .exam-corner{position:relative;left:auto;top:auto;transform:none;margin-bottom:10px;}
-    .exam-badge{padding:5px 14px;border-width:3px;border-radius:14px;transform:none;display:flex;align-items:center;gap:8px;box-shadow:3px 3px 0 var(--red);}
+    .exam-badge{padding:5px 14px;border-radius:14px;gap:8px;box-shadow:3px 3px 0 var(--red);}
     .exam-badge .exam-name{font-size:14px;}
     .exam-badge .exam-days{font-size:14px;}
     .exam-badge .exam-days b{font-size:26px;margin:0 3px;}
@@ -648,7 +643,6 @@
 <div class="wrap">
 
   <div class="header">
-    <div id="examCorner" class="exam-corner"></div>
     <h1 id="headerTitle">三年甲班電子聯絡本</h1>
     <div class="sub">今天的功課和明天應帶物品，照著格子抄下來就對了</div>
   </div>
@@ -1443,6 +1437,7 @@ function renderList(){
             <h3>✅ 任務完成表</h3>
             <div id="checklistBox" class="checklist-box"></div>
           </div>
+          <div id="examCorner" class="exam-corner"></div>
         </div>
         <div class="grid-scroll">
           <div class="grid-cols" style="height:${52 + MIN_ROWS*76}px;">${colsHtml}</div>
@@ -1577,9 +1572,9 @@ function escapeHtml(str){
 function render(){
   renderToolbar();
   renderClassName();
-  renderExamCorner();
   renderAddArea();
   renderList();
+  renderExamCorner();
 }
 
 loadAll();
