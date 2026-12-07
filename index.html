@@ -47,6 +47,51 @@
     overflow:hidden;
     margin-bottom:28px;
   }
+  .exam-corner{
+    position:absolute;
+    left:24px; top:50%;
+    transform:translateY(-50%);
+    z-index:2;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:6px;
+  }
+  .exam-badge{
+    background:var(--white);
+    border:4px solid var(--ink);
+    border-radius:20px;
+    padding:10px 20px;
+    text-align:center;
+    box-shadow:4px 4px 0 var(--red);
+    transform:rotate(-3deg);
+  }
+  .exam-badge .exam-name{font-size:20px;font-weight:700;color:var(--ink-soft);white-space:nowrap;}
+  .exam-badge .exam-days{font-size:22px;font-weight:700;color:var(--ink);white-space:nowrap;line-height:1.2;}
+  .exam-badge .exam-days b{font-size:52px;color:var(--red-deep);margin:0 6px;line-height:1;}
+  .exam-badge.today .exam-days{font-size:30px;color:var(--red-deep);}
+  .exam-set-btn{
+    font-family:'Noto Sans TC', sans-serif;
+    font-size:12px;font-weight:700;
+    border:2px solid var(--sky-deep);
+    background:rgba(255,255,255,0.8);
+    color:#0d4a57;
+    border-radius:999px;
+    padding:2px 10px;
+    cursor:pointer;
+  }
+  .exam-editor{
+    background:var(--white);
+    border:3px solid var(--ink);
+    border-radius:14px;
+    padding:10px;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    width:220px;
+  }
+  .exam-editor input{font-family:var(--font-kai);font-size:15px;padding:5px 8px;border:2px solid var(--yellow-border);border-radius:8px;width:100%;}
+  .exam-editor .row{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;}
   .header::after{
     content:"";
     position:absolute;
@@ -506,6 +551,9 @@
   .footer-note{text-align:center;font-size:16px;color:var(--ink-soft);margin-top:28px;}
 
   /* ============ 手機版（窄螢幕）============ */
+  @media (max-width: 1000px){
+    .exam-corner{position:relative;left:auto;top:auto;transform:none;margin-bottom:12px;}
+  }
   @media (max-width: 720px){
     body{padding:14px 8px 60px;}
 
@@ -513,6 +561,12 @@
     .header h1{font-size:24px;}
     .header h1 input{font-size:24px;width:60vw;max-width:220px;}
     .header .sub{font-size:12px;}
+    .exam-corner{position:relative;left:auto;top:auto;transform:none;margin-bottom:10px;}
+    .exam-badge{padding:5px 14px;border-width:3px;border-radius:14px;transform:none;display:flex;align-items:center;gap:8px;box-shadow:3px 3px 0 var(--red);}
+    .exam-badge .exam-name{font-size:14px;}
+    .exam-badge .exam-days{font-size:14px;}
+    .exam-badge .exam-days b{font-size:26px;margin:0 3px;}
+    .exam-badge.today .exam-days{font-size:16px;}
 
     .toolbar{gap:6px;margin-bottom:12px;}
     .role-badge{font-size:12px;padding:5px 10px;}
@@ -594,6 +648,7 @@
 <div class="wrap">
 
   <div class="header">
+    <div id="examCorner" class="exam-corner"></div>
     <h1 id="headerTitle">三年甲班電子聯絡本</h1>
     <div class="sub">今天的功課和明天應帶物品，照著格子抄下來就對了</div>
   </div>
@@ -732,6 +787,8 @@ let dataReady = false;
 let weeklyReminders = {0:"",1:"",2:"",3:"",4:"",5:"",6:""};
 let showWeeklyEditor = false;
 let showCalendarImport = false;
+let examSetting = { name:"", date:"" };
+let showExamEditor = false;
 let checklist = { tasks: [], done: {} };
 let checklistDate = null;
 let checklistUnsub = null;
@@ -788,6 +845,12 @@ async function loadAll(){
       entries = raw.map(normalizeEntry).filter(Boolean);
       if(parsed.className) className = parsed.className;
       if(parsed.zhuyinDict && typeof parsed.zhuyinDict === "object") zhuyinDict = parsed.zhuyinDict;
+      if(parsed.examSetting && typeof parsed.examSetting === "object"){
+        examSetting = {
+          name: typeof parsed.examSetting.name === "string" ? parsed.examSetting.name : "",
+          date: typeof parsed.examSetting.date === "string" ? parsed.examSetting.date : ""
+        };
+      }
       if(parsed.weeklyReminders && typeof parsed.weeklyReminders === "object"){
         for(let i=0;i<7;i++){
           if(typeof parsed.weeklyReminders[i] === "string") weeklyReminders[i] = parsed.weeklyReminders[i];
@@ -805,7 +868,7 @@ async function loadAll(){
 
 async function persist(){
   try{
-    await set(dataRef, { entries, className, zhuyinDict, weeklyReminders });
+    await set(dataRef, { entries, className, zhuyinDict, weeklyReminders, examSetting });
   }catch(err){
     alert("儲存失敗，請確認你已經登入，或檢查網路連線後再試一次");
   }
@@ -823,6 +886,82 @@ async function saveWeeklyReminders(newMap){
   weeklyReminders = { ...weeklyReminders, ...newMap };
   await persist();
   render();
+}
+
+// ---- 段考倒數角落 ----
+// 老師有手動設定（而且日期還沒過）就用設定的；否則自動從聯絡本裡找下一個「評量／段考」的日期
+function getNextExam(){
+  const today = getTodayStr();
+  if(examSetting.date && examSetting.date >= today){
+    return { name: examSetting.name || "段考", date: examSetting.date, manual:true };
+  }
+  const re = /期[中末](?:評量|考)|段考|定期評量/;
+  const upcoming = entries
+    .filter(x=> x.date >= today && typeof x.message === "string" && re.test(x.message))
+    .sort((a,b)=> a.date.localeCompare(b.date));
+  if(upcoming.length){
+    return { name: upcoming[0].message.match(re)[0], date: upcoming[0].date, manual:false };
+  }
+  return null;
+}
+
+function daysUntil(dateStr){
+  const a = new Date(getTodayStr() + "T00:00:00");
+  const b = new Date(dateStr + "T00:00:00");
+  return Math.round((b - a) / 86400000);
+}
+
+function renderExamCorner(){
+  const box = document.getElementById("examCorner");
+  if(!box) return;
+  if(!dataReady){ box.innerHTML = ""; return; }
+  const exam = getNextExam();
+  let html = "";
+  if(exam){
+    const n = daysUntil(exam.date);
+    html += n === 0
+      ? `<div class="exam-badge today"><div class="exam-name">📝 ${escapeHtml(exam.name)}</div><div class="exam-days">就是今天，加油！</div></div>`
+      : `<div class="exam-badge"><div class="exam-name">📝 ${escapeHtml(exam.name)}</div><div class="exam-days">倒數<b>${n}</b>天</div></div>`;
+  }
+  if(isEditor){
+    if(showExamEditor){
+      html += `
+        <div class="exam-editor">
+          <input type="text" id="examNameInput" placeholder="名稱，例如：期末評量" value="${escapeHtml(examSetting.name || (exam ? exam.name : ""))}">
+          <input type="date" id="examDateInput" value="${escapeHtml(examSetting.date || (exam ? exam.date : ""))}">
+          <div class="row">
+            <button type="button" class="btn small ghost" id="examAutoBtn">改回自動</button>
+            <button type="button" class="btn small ghost" id="examCancelBtn">取消</button>
+            <button type="button" class="btn small primary" id="examSaveBtn">儲存</button>
+          </div>
+        </div>`;
+    }else{
+      html += `<button type="button" class="exam-set-btn" id="examSetBtn">⚙️ ${exam ? "設定倒數" : "設定段考倒數"}</button>`;
+    }
+  }
+  box.innerHTML = html;
+  if(!isEditor) return;
+  const setBtn = document.getElementById("examSetBtn");
+  if(setBtn) setBtn.onclick = ()=>{ showExamEditor = true; renderExamCorner(); };
+  const saveBtn = document.getElementById("examSaveBtn");
+  if(saveBtn){
+    saveBtn.onclick = async ()=>{
+      const name = document.getElementById("examNameInput").value.trim();
+      const date = document.getElementById("examDateInput").value;
+      if(!date){ alert("請選擇段考日期"); return; }
+      examSetting = { name: name || "段考", date };
+      showExamEditor = false;
+      await persist();
+      renderExamCorner();
+    };
+    document.getElementById("examCancelBtn").onclick = ()=>{ showExamEditor = false; renderExamCorner(); };
+    document.getElementById("examAutoBtn").onclick = async ()=>{
+      examSetting = { name:"", date:"" };
+      showExamEditor = false;
+      await persist();
+      renderExamCorner();
+    };
+  }
 }
 
 // ---- 任務完成表（老師登入後新增任務、點號碼打勾；其他人只能看） ----
@@ -1438,11 +1577,14 @@ function escapeHtml(str){
 function render(){
   renderToolbar();
   renderClassName();
+  renderExamCorner();
   renderAddArea();
   renderList();
 }
 
 loadAll();
+// 網頁整天開著時，跨過午夜也能自動更新倒數天數
+setInterval(renderExamCorner, 10 * 60 * 1000);
 </script>
 </body>
 </html>
