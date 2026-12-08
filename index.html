@@ -448,6 +448,8 @@
   .chk-task-count{font-family:var(--font-kai);font-size:18px;font-weight:700;color:var(--green-deep);white-space:nowrap;}
   .chk-del{width:32px;height:32px;border-radius:50%;border:2px solid var(--ink);background:var(--white);cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;flex:0 0 auto;}
   .chk-del:disabled{opacity:.3;cursor:default;}
+  .chk-move-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:16px;color:var(--ink-soft);}
+  .chk-move-row input{font-size:15px;padding:4px 8px;border:2px solid var(--yellow-border);border-radius:8px;background:#FFFDF3;}
   .chk-edit-input{flex:1;min-width:0;font-family:var(--font-kai);font-size:24px;color:var(--ink);padding:2px 8px;border:2px dashed var(--sky-deep);border-radius:8px;background:#FFFDF3;}
   .chk-all{font-family:var(--font-kai);font-size:15px;font-weight:700;border:2px solid var(--green-deep);background:#E6F6DF;color:#1c4a12;border-radius:999px;padding:3px 12px;cursor:pointer;white-space:nowrap;flex:0 0 auto;}
   .chk-nums{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;}
@@ -794,6 +796,8 @@ let checklist = { tasks: [], done: {} };
 let checklistDate = null;
 let checklistUnsub = null;
 let newTaskText = "";
+let movingTaskId = null;
+let movingTaskDate = "";
 let editingTaskId = null;
 let editingTaskText = "";
 
@@ -991,7 +995,7 @@ function renderChecklist(){
     const d = checklist.done[t.id] || {};
     const cnt = STUDENT_NUMS.filter(n=>!!d[n]).length;
     const nums = STUDENT_NUMS.map(n=>`<button type="button" class="chk-num ${d[n]?'done':''}" data-task="${t.id}" data-num="${n}" ${isEditor?'':'disabled'}><span>${n}</span><span class="ck">✔</span></button>`).join("");
-    return `<div class="chk-task"><div class="chk-task-head">${isEditor && editingTaskId===t.id ? `<input type="text" class="chk-edit-input" id="chkEditInput" value="${escapeHtml(editingTaskText)}">` : `<span class="chk-task-text">${escapeHtml(t.text)}</span>`}<span class="chk-task-count">${cnt}/${STUDENT_NUMS.length}</span>${isEditor?`<button type="button" class="chk-all" data-all-task="${t.id}" data-all-val="${cnt===STUDENT_NUMS.length?'0':'1'}">${cnt===STUDENT_NUMS.length?'全部取消':'全選'}</button><button type="button" class="chk-del" data-edit-task="${t.id}" title="${editingTaskId===t.id?'儲存名稱':'修改名稱'}">${editingTaskId===t.id?'💾':'✏️'}</button><button type="button" class="chk-del" data-move-task="${t.id}" data-move-dir="-1" title="往上移" ${idx===0?'disabled':''}>▲</button><button type="button" class="chk-del" data-move-task="${t.id}" data-move-dir="1" title="往下移" ${idx===tasks.length-1?'disabled':''}>▼</button><button type="button" class="chk-del" data-del-task="${t.id}" title="刪除任務">🗑️</button>`:``}</div><div class="chk-nums">${nums}</div></div>`;
+    return `<div class="chk-task"><div class="chk-task-head">${isEditor && editingTaskId===t.id ? `<input type="text" class="chk-edit-input" id="chkEditInput" value="${escapeHtml(editingTaskText)}">` : `<span class="chk-task-text">${escapeHtml(t.text)}</span>`}<span class="chk-task-count">${cnt}/${STUDENT_NUMS.length}</span>${isEditor?`<button type="button" class="chk-all" data-all-task="${t.id}" data-all-val="${cnt===STUDENT_NUMS.length?'0':'1'}">${cnt===STUDENT_NUMS.length?'全部取消':'全選'}</button><button type="button" class="chk-del" data-edit-task="${t.id}" title="${editingTaskId===t.id?'儲存名稱':'修改名稱'}">${editingTaskId===t.id?'💾':'✏️'}</button><button type="button" class="chk-del" data-move-task="${t.id}" data-move-dir="-1" title="往上移" ${idx===0?'disabled':''}>▲</button><button type="button" class="chk-del" data-move-task="${t.id}" data-move-dir="1" title="往下移" ${idx===tasks.length-1?'disabled':''}>▼</button><button type="button" class="chk-del" data-date-task="${t.id}" title="移到其他日期">📅</button><button type="button" class="chk-del" data-del-task="${t.id}" title="刪除任務">🗑️</button>`:``}</div>${isEditor && movingTaskId===t.id ? `<div class="chk-move-row"><span>移到哪一天？</span><input type="date" id="chkMoveDate" value="${escapeHtml(movingTaskDate)}"><button type="button" class="btn small primary" id="chkMoveOk">移過去</button><button type="button" class="btn small ghost" id="chkMoveCancel">取消</button></div>` : ``}<div class="chk-nums">${nums}</div></div>`;
   }).join("");
   box.innerHTML = `
     ${tasks.length ? taskRows : `<div class="chk-empty">（今天沒有任務）</div>`}
@@ -1019,6 +1023,19 @@ function renderChecklist(){
         if(ev.key==="Enter"){ ev.preventDefault(); saveChecklistTaskName(); }
         if(ev.key==="Escape"){ editingTaskId = null; renderChecklist(); }
       };
+    }
+    box.querySelectorAll("[data-date-task]").forEach(b=>{
+      b.onclick = ()=>{
+        movingTaskId = movingTaskId === b.dataset.dateTask ? null : b.dataset.dateTask;
+        movingTaskDate = "";
+        renderChecklist();
+      };
+    });
+    const moveDate = document.getElementById("chkMoveDate");
+    if(moveDate){
+      moveDate.oninput = ()=>{ movingTaskDate = moveDate.value; };
+      document.getElementById("chkMoveOk").onclick = ()=> moveChecklistTaskToDate();
+      document.getElementById("chkMoveCancel").onclick = ()=>{ movingTaskId = null; renderChecklist(); };
     }
     box.querySelectorAll("[data-move-task]").forEach(b=>{ b.onclick = ()=> moveChecklistTask(b.dataset.moveTask, Number(b.dataset.moveDir)); });
     box.querySelectorAll("[data-all-task]").forEach(b=>{ b.onclick = ()=> setAllChecklist(b.dataset.allTask, b.dataset.allVal === "1"); });
@@ -1070,6 +1087,35 @@ async function saveChecklistTaskName(){
   renderChecklist();
   try{ await set(ref(db, `checklist/${date}/tasks`), newTasks); }
   catch(err){ alert("修改名稱失敗，請確認已登入並檢查網路"); }
+}
+
+// 任務打錯日期時，把整項任務（連同打勾紀錄）搬到正確的日期
+async function moveChecklistTaskToDate(){
+  if(!isEditor || !checklistDate || !movingTaskId) return;
+  const fromDate = checklistDate;
+  const toDate = movingTaskDate;
+  const id = movingTaskId;
+  const task = checklist.tasks.find(t=>t.id===id);
+  if(!task) return;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(toDate)){ alert("請先選擇要移到哪一天"); return; }
+  if(toDate === fromDate){ alert("這項任務已經在這一天了"); return; }
+  if(!entries.some(x=>x.date === toDate)){
+    if(!confirm("那一天還沒有聯絡本紀錄，任務移過去後要等你新增那天的聯絡本才看得到。確定要移嗎？")) return;
+  }
+  const doneForTask = checklist.done[id] || null;
+  try{
+    const snap = await get(ref(db, `checklist/${toDate}/tasks`));
+    const targetTasks = Array.isArray(snap.val()) ? snap.val().filter(Boolean) : [];
+    await set(ref(db, `checklist/${toDate}/tasks`), [...targetTasks, task]);
+    if(doneForTask) await set(ref(db, `checklist/${toDate}/done/${id}`), doneForTask);
+    const newTasks = checklist.tasks.filter(t=>t.id!==id);
+    await set(ref(db, `checklist/${fromDate}/tasks`), newTasks);
+    await set(ref(db, `checklist/${fromDate}/done/${id}`), null);
+    movingTaskId = null;
+    renderChecklist();
+  }catch(err){
+    alert("移動失敗，請確認已登入並檢查網路");
+  }
 }
 
 async function moveChecklistTask(taskId, dir){
