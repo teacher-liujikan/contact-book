@@ -1015,7 +1015,7 @@ function renderChecklist(){
   const taskRows = tasks.map((t, idx)=>{
     const d = checklist.done[t.id] || {};
     const cnt = STUDENT_NUMS.filter(n=>!!d[n]).length;
-    const nums = STUDENT_NUMS.map(n=>`<button type="button" class="chk-num ${d[n]?'done':''}" data-task="${t.id}" data-num="${n}" ${isEditor?'':'disabled'}><span>${n}</span><span class="ck">✔</span></button>`).join("");
+    const nums = STUDENT_NUMS.map(n=>`<button type="button" class="chk-num ${d[n]?'done':''}" data-task="${t.id}" data-num="${n}"><span>${n}</span><span class="ck">✔</span></button>`).join("");
     return `<div class="chk-task"><div class="chk-task-head">${isEditor && editingTaskId===t.id ? `<input type="text" class="chk-edit-input" id="chkEditInput" value="${escapeHtml(editingTaskText)}">` : `<span class="chk-task-text">${escapeHtml(t.text)}</span>`}<span class="chk-task-count">${cnt}/${STUDENT_NUMS.length}</span>${isEditor?`<button type="button" class="chk-all" data-all-task="${t.id}" data-all-val="${cnt===STUDENT_NUMS.length?'0':'1'}">${cnt===STUDENT_NUMS.length?'全部取消':'全選'}</button><button type="button" class="chk-del" data-edit-task="${t.id}" title="${editingTaskId===t.id?'儲存名稱':'修改名稱'}">${editingTaskId===t.id?'💾':'✏️'}</button><button type="button" class="chk-del" data-move-task="${t.id}" data-move-dir="-1" title="往上移" ${idx===0?'disabled':''}>▲</button><button type="button" class="chk-del" data-move-task="${t.id}" data-move-dir="1" title="往下移" ${idx===tasks.length-1?'disabled':''}>▼</button><button type="button" class="chk-del" data-date-task="${t.id}" title="移到其他日期">📅</button><button type="button" class="chk-del" data-del-task="${t.id}" title="刪除任務">🗑️</button>`:``}</div>${isEditor && movingTaskId===t.id ? `<div class="chk-move-row"><span>移到哪一天？</span><input type="date" id="chkMoveDate" value="${escapeHtml(movingTaskDate)}"><button type="button" class="btn small primary" id="chkMoveOk">移過去</button><button type="button" class="btn small ghost" id="chkMoveCancel">取消</button></div>` : ``}<div class="chk-nums">${nums}</div></div>`;
   }).join("");
   box.innerHTML = `
@@ -1070,14 +1070,14 @@ function renderChecklist(){
 }
 
 async function toggleChecklistNum(taskId, num){
-  if(!isEditor || !checklistDate) return;
+  if(!checklistDate) return;
   const date = checklistDate;
   const cur = !!(checklist.done[taskId] && checklist.done[taskId][num]);
   if(!checklist.done[taskId]) checklist.done[taskId] = {};
   checklist.done[taskId][num] = !cur;
   renderChecklist();
   try{ await set(ref(db, `checklist/${date}/done/${taskId}/${num}`), !cur); }
-  catch(err){ checklist.done[taskId][num] = cur; renderChecklist(); alert("打勾失敗，請確認已登入並檢查網路"); }
+  catch(err){ checklist.done[taskId][num] = cur; renderChecklist(); alert("打勾失敗，請檢查網路連線後再試一次"); }
 }
 
 async function addChecklistTask(){
